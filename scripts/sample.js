@@ -31,9 +31,9 @@ export async function sample(name = "Sample ad") {
   await copyFile(path.join(ROOT, "editor/icon.svg"), path.join(dir, "logo.svg"));
   Object.assign(ad.brand, { name: "OnPitch", accent: "#ffb454", light: "#f4f3f0", dark: "#1d1d20", logo: "logo.svg" });
   ad.song = { file: s.file, name: s.name, startBar: 2, ...(await analyse(path.join(dir, s.file))) };
-  Object.assign(ad.scenes[0], { tagline: "Product ads, cut to the beat.", bars: 2, music: "build" });
+  Object.assign(ad.scenes[0], { tagline: "This is a sample ad.", bars: 2, music: "build" });
   Object.assign(ad.scenes[1], { media: { file: v.file, kind: v.kind, name: v.name, duration: v.duration }, captions: "Open the app.\nSee the day.", address: "OnPitch", focusX: 76, focusY: 40 });
-  Object.assign(ad.scenes[2], { claims: "No uploads.\nNo subscription.", line1: "Make your pitch.", line2: "Make it move.", button: "Runs on your own computer" });
+  Object.assign(ad.scenes[2], { claims: "One song.\nThree scenes.", line1: "This was a sample.", line2: "Now make yours.", button: "Click New ad" });
   await save(slug, ad); return slug;
 }
 if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) console.log(`Made ads/${await sample()}. Open it in the editor.`);

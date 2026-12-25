@@ -163,7 +163,7 @@ Hook: the problem, in the viewer's words (closing scene used first, sound-bars o
 
 ## Writing the words
 - Two to five words a line. Say it out loud: it should fit in a breath.
-- One idea per scene. Verbs and nouns, no adjectives doing the work: "Drop in a song. It finds the beat."
+- One idea per scene. Verbs and nouns, no adjectives doing the work: "Fill it. Press once. Tea."
 - Say what the person gets, not what the product has.
 - Write like someone talking. No "revolutionize", "seamless", "unleash", "elevate", "supercharge", "game-changer", "effortless", no "Not X. Just Y.", no exclamation marks, no emoji.
 - Do not repeat a line or an idea. The last line should be the one they remember.

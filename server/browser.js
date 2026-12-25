@@ -1,4 +1,4 @@
-/* The browser that HyperFrames installs, for stills and for filming. */
+/* The browser that HyperFrames installs, for stills. */
 import { readdir } from "node:fs/promises";
 import { createRequire } from "node:module";
 import os from "node:os";

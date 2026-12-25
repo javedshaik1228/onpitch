@@ -88,10 +88,6 @@ Only use songs, clips and logos you have the right to use.
 
 `npm test` runs the tests. `npm run render -- <ad folder>` renders without the editor.
 
-## OnPitch's own ad
-
-`scripts/own-ad/` makes the ad for OnPitch, with footage of OnPitch building that same ad. `record.js` films the editor, `ad.js` holds the ad and `make.js` puts it together with a song you give it.
-
 ## Adding a scene
 
 Copy a file in `src/scenes/`, change its `type`, and add it to `src/scenes/index.js` and `editor/icons.js`. Read `c.tall` for the vertical layout and take easings from `c.style`, so it fits every shape and style. A scene gives `fields` (its settings), `html`, `motion` and `sounds`. Times come from `c.beat`, so everything stays on the song.
