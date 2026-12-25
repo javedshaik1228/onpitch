@@ -1,8 +1,10 @@
 {
   "name": "onpitch",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "private": true,
   "description": "Make product ads cut to the beat of a song.",
+  "license": "MIT",
+  "repository": "github:javedshaik1228/onpitch",
   "type": "module",
   "engines": { "node": ">=22.19" },
   "scripts": {

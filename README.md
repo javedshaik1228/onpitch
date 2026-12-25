@@ -1,12 +1,22 @@
 # OnPitch
 
-Make product ads cut to the beat of a song. The editor opens in your browser; your files and the rendering stay on your computer.
+Make product ads cut to the beat of a song. The editor opens in your browser; your files and the rendering stay on your computer. Free and open source, with no account and no AI.
+
+![The OnPitch editor: a preview, a timeline of scenes and the settings of one scene](docs/editor.png)
+
+- Nine scenes in any order, wide or vertical
+- Finds the beat of your song, so every cut lands on it
+- Punchy, smooth and playful motion
+- Your name, logo, colours and font
+- Music that follows the scenes, and sound effects on every move
 
 ## Start
 
-You need [Node.js](https://nodejs.org) 22.19 or newer and [FFmpeg](https://ffmpeg.org) (`ffmpeg` and `ffprobe` on your PATH).
+You need [Node.js](https://nodejs.org) 22.19 or newer and [FFmpeg](https://ffmpeg.org) (`ffmpeg` and `ffprobe` on your PATH). The first video you render may download a browser that draws the frames.
 
 ```
+git clone https://github.com/javedshaik1228/onpitch
+cd onpitch
 npm install
 npm start
 ```
@@ -47,6 +57,10 @@ Only use songs, clips and logos you have the right to use.
 ## Adding a scene
 
 Copy a file in `src/scenes/`, change its `type`, and add it to `src/scenes/index.js` and `editor/icons.js`. Read `c.tall` for the vertical layout and take easings from `c.style`, so it fits every shape and style. A scene gives `fields` (its settings), `html`, `motion` and `sounds`. Times come from `c.beat`, so everything stays on the song.
+
+## License
+
+[MIT](LICENSE). The ads you make are yours.
 
 ## Credits
 
