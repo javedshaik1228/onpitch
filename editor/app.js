@@ -52,7 +52,7 @@ function show() {
     const turn = ++showing;
     ready = false;
     frame.onload = async () => { await frame.contentDocument.fonts.ready; if (turn !== showing) return; ready = true; seek(now, false); };
-    try { frame.srcdoc = build(ad, { asset, fontUrl: (f) => `/fonts/${f}` }); } catch (e) { toast(e.message); }
+    try { frame.srcdoc = build(ad, { asset, fontUrl: (f) => `/fonts/${f}`, at: now }); } catch (e) { toast(e.message); }
   }, 120);
 }
 function place() {
@@ -123,7 +123,9 @@ function draw(panel) {
   }));
   wave(t); clockFace(); notes(); if (panel) panelDraw();
 }
-function pick(id) { chosen = id; tab = "scene"; document.querySelectorAll(".block").forEach((b) => b.setAttribute("aria-pressed", b.dataset.id === id)); panelDraw(); const r = timing(ad).scenes.find((x) => x.scene.id === id); if (!playing && (now < r.start || now >= r.start + r.dur)) seek(r.start + Math.min(r.dur * 0.4, 1.5)); }
+function pick(id) { chosen = id; tab = "scene"; document.querySelectorAll(".block").forEach((b) => b.setAttribute("aria-pressed", b.dataset.id === id)); panelDraw(); peek(id); }
+/** While paused, shows a scene once its text has arrived, so edits can be seen. */
+function peek(id) { const r = timing(ad).scenes.find((x) => x.scene.id === id); if (!r || playing) return; const settled = r.start + Math.min(r.dur * 0.6, 2.2); if (now < settled || now >= r.start + r.dur) seek(settled); }
 function grab(e) {
   if (e.button) return;
   const block = e.currentTarget, id = block.dataset.id, x0 = e.clientX, t = timing(ad), px = $("track").clientWidth / t.bars, row = t.scenes.find((r) => r.scene.id === id), size = e.target.tagName === "I";
@@ -138,7 +140,7 @@ function grab(e) {
     block.onpointermove = block.onpointerup = block.onpointercancel = null; if (!moved) return;
     block.onclick = null; chosen = id;
     if (ok) change((a) => { if (size) a.scenes[row.index].bars = bars; else a.scenes.splice(to, 0, ...a.scenes.splice(row.index, 1)); });
-    draw(true);
+    draw(true); peek(id);
   };
   block.onpointerup = end(true); block.onpointercancel = end(false);
 }
@@ -175,7 +177,7 @@ const select = (options, value, on) => { const s = el("select", { onchange: () =
 const check = (text, value, on) => { const i = el("input", { type: "checkbox", checked: value, onchange: () => on(i.checked) }), l = el("label", { className: "check" }, i, el("span", { textContent: text })); return l; };
 
 function field(f, s) {
-  const set = (v, opt) => change((a) => { a.scenes.find((x) => x.id === s.id)[f.key] = v; }, opt), quiet = { key: `${s.id}.${f.key}`, panel: false };
+  const set = (v, opt) => change((a) => { a.scenes.find((x) => x.id === s.id)[f.key] = v; peek(s.id); }, opt), quiet = { key: `${s.id}.${f.key}`, panel: false };
   if (f.kind === "text") return label(f.label, el("input", { value: s[f.key] ?? "", maxLength: f.max, oninput: (e) => set(e.target.value, quiet) }), f.hint);
   if (f.kind === "lines") return label(f.label, el("textarea", { rows: 3, value: s[f.key] ?? "", oninput: (e) => set(e.target.value.split("\n").slice(0, f.max).join("\n"), quiet) }), `Up to ${f.max} lines.`);
   if (f.kind === "number") return label(`${f.label} (${f.unit})`, el("input", { type: "number", min: f.min, step: f.step, max: Math.max(0, (s.media?.duration ?? 1) - 0.1).toFixed(1), value: s[f.key], oninput: (e) => { const v = Number(e.target.value); if (Number.isFinite(v)) set(Math.min(Math.max(0, v), Math.max(0, (s.media?.duration ?? 1) - 0.1)), quiet); } }));
@@ -276,7 +278,7 @@ let others = [];
 async function open(to) {
   await save(); play(false); stopCheck(); ad = await call(`ads/${to}`, { method: "GET" }); slug = to; past = []; future = []; gaps = []; now = 0; mixKey = null; audio.removeAttribute("src"); chosen = ad.scenes[0]?.id;
   history.replaceState(null, "", `#${slug}`); const all = await call("ads", { method: "GET" }); others = all.filter((a) => a.slug !== slug);
-  $("ads").replaceChildren(...all.map((a) => el("option", { value: a.slug, textContent: a.name }))); $("ads").value = slug; $("saved").textContent = "Saved"; draw(true); show(); remix();
+  $("ads").replaceChildren(...all.map((a) => el("option", { value: a.slug, textContent: a.name }))); $("ads").value = slug; $("saved").textContent = "Saved"; draw(true); peek(chosen); show(); remix();
 }
 const ask = (value) => new Promise((ok) => { const d = $("ask"); $("askname").value = value; d.returnValue = ""; d.onclose = () => ok(d.returnValue === "yes" && $("askname").value.trim()); d.showModal(); $("askname").select(); });
 const make = safely(async (from) => { const name = await ask(from ? `${ad.name} copy` : "My ad"); if (!name) return; await save(); const { slug: s } = await call("ads", { json: { name, from } }); await open(s); });

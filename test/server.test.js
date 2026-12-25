@@ -29,3 +29,10 @@ test("files that cannot be used are refused and leave nothing behind", async () 
   const logo = await (await call(`/api/ads/${slug}/media?use=logo&name=${encodeURIComponent("../../My logo.svg")}`, "POST", "<svg/>")).json(); assert.match(logo.file, /^My-logo-\w+\.svg$/);
   const r = await fetch(`${base}/ads/${slug}/media/${logo.file}`, { headers: { range: "bytes=1-3" } }); assert.equal(r.status, 206); assert.equal(await r.text(), "svg");
 });
+test("uploaded recordings keep their colours", async () => {
+  const { run } = await import("../server/audio.js"), { slug } = await (await call("/api/ads", "POST", JSON.stringify({ name: "Colour" }))).json(), tmp = path.join(dir, "c.mp4");
+  await run("ffmpeg", ["-y", "-v", "error", "-f", "lavfi", "-i", "color=0xf3f2ee:s=640x360:d=0.5:r=30,format=yuvj420p", "-c:v", "libx264", tmp]);
+  const v = await (await call(`/api/ads/${slug}/media?use=clip&name=c.mp4`, "POST", await (await import("node:fs/promises")).readFile(tmp))).json();
+  const { out } = await run("ffmpeg", ["-v", "error", "-i", path.join(dir, slug, "media", v.file), "-frames:v", "1", "-vf", "crop=2:2:300:180", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"]);
+  [0xf3, 0xf2, 0xee].forEach((want, i) => assert.ok(Math.abs(out[i] - want) <= 5, `${[...out.subarray(0, 3)]}`));
+});

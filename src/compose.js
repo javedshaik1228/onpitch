@@ -18,7 +18,7 @@ export function soundList(ad) {
   return t.scenes.flatMap((row) => SCENES[row.scene.type].sounds(row.scene, context(ad, t, row, String)).map((s) => ({ ...s, at: row.start + s.at, scene: row.scene.id })));
 }
 
-export function build(ad, { asset, fontUrl, audio = null }) {
+export function build(ad, { asset, fontUrl, audio = null, at = 0 }) {
   const t = timing(ad), m = timeline(), { W, H } = SHAPES[ad.shape], b = ad.brand, total = round(t.total);
   const font = FONTS[b.font] ?? { family: "Brand", weight: "100 900" };
   const paint = { light: [b.light, inkOn(b.light, b.dark)], dark: [b.dark, inkOn(b.dark)], accent: [b.accent, inkOn(b.accent, b.dark)] };
@@ -79,7 +79,9 @@ ${audio ? `<audio id="music" src="${audio}" data-start="0" data-duration="${tota
 const TOTAL = ${total}, TRACKS = ${JSON.stringify(compile(m.list, t.total)).replace(/</g, "\\u003c")};
 for (const { id, frames } of TRACKS) {
   const el = document.getElementById(id);
-  if (el) el.animate(frames, { duration: TOTAL * 1000, fill: "both" }).pause();
+  if (!el) continue;
+  const move = el.animate(frames, { duration: TOTAL * 1000, fill: "both" });
+  move.pause(); move.currentTime = ${Math.round(at * 1000)};
 }
 ${fit.toString()}
 fit();

@@ -29,9 +29,9 @@ export function check(use, name) {
 export async function take(tmp, dir, use, name) {
   const { kind, ext, stem } = check(use, name), id = Date.now().toString(36);
   if (kind === "video") {
-    // one format that every browser plays, with frequent key frames so scrubbing is quick
+    // one format and colour standard that every browser plays the same, with frequent key frames so scrubbing is quick
     const file = `${stem}-${id}.mp4`;
-    await run("ffmpeg", ["-y", "-v", "error", "-i", tmp, "-an", "-vf", "scale='trunc(min(2560,iw)/2)*2':-2,fps='min(60,source_fps)'", "-c:v", "libx264", "-preset", "veryfast", "-crf", "16", "-g", "12", "-pix_fmt", "yuv420p", "-movflags", "+faststart", path.join(dir, file)])
+    await run("ffmpeg", ["-y", "-v", "error", "-i", tmp, "-an", "-vf", "scale='trunc(min(2560,iw)/2)*2':-2:out_color_matrix=bt709:out_range=tv,fps='min(60,source_fps)'", "-c:v", "libx264", "-preset", "veryfast", "-crf", "16", "-g", "12", "-pix_fmt", "yuv420p", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-color_range", "tv", "-movflags", "+faststart", path.join(dir, file)])
       .catch(() => { throw problem(422, "That video could not be read."); });
     await rm(tmp, { force: true });
     return { kind, file, name, ...(await info(path.join(dir, file))) };

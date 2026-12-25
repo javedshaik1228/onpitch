@@ -11,5 +11,6 @@
     "render": "node scripts/render.js",
     "test": "node --test test/*.test.js"
   },
+  "devDependencies": { "puppeteer-core": "25.19.0" },
   "dependencies": { "hyperframes": "0.10.71" }
 }

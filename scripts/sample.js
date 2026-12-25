@@ -8,7 +8,7 @@ import { take } from "../server/media.js";
 import { song } from "../test/synth.js";
 
 /** A small made-up app. The strip along the bottom counts frames, so tests can read the exact moment shown. */
-export async function recording(file, seconds = 14, fps = 60) {
+export async function recording(file, seconds = 14, fps = 60, strip = true) {
   const W = 640, H = 360, frames = [];
   for (let f = 0; f < seconds * fps; f++) {
     const b = Buffer.alloc(W * H * 3, 0xf4), t = f / fps, box = (x, y, w, h, c) => { for (let j = Math.max(0, y | 0); j < Math.min(H, (y + h) | 0); j++) for (let i = Math.max(0, x | 0); i < Math.min(W, (x + w) | 0); i++) { const k = (j * W + i) * 3; b[k] = c >> 16; b[k + 1] = (c >> 8) & 255; b[k + 2] = c & 255; } };
@@ -16,7 +16,7 @@ export async function recording(file, seconds = 14, fps = 60) {
     box(156, 26, 190, 18, 0x23232b); box(156, 56, 458, 210, 0xffffff);
     for (let i = 0; i < 9; i++) { const h = 150 * (0.35 + 0.6 * Math.abs(Math.sin(i * 1.7 + 0.6))) * Math.min(1, Math.max(0, t * 1.2 - i * 0.12)) * (1 + 0.08 * Math.sin(t * 3 + i)); box(176 + i * 48, 252 - h, 30, h, i === 6 ? 0xff5b3d : 0x3d6bff); }
     box(156, 280, 140, 44, 0xffffff); box(315, 280, 140, 44, 0xffffff); box(474, 280, 140, 44, 0xffffff); for (let i = 0; i < 3; i++) box(168 + i * 159, 298, 30 + ((t * 20 + i * 25) % 84), 9, 0x23232b);
-    for (let i = 0; i < 12; i++) box(i * 53.33, 338, 53.33, 22, (f >> i) & 1 ? 0xffffff : 0x000000);
+    if (strip) for (let i = 0; i < 12; i++) box(i * 53.33, 338, 53.33, 22, (f >> i) & 1 ? 0xffffff : 0x000000);
     frames.push(b);
   }
   await run("ffmpeg", ["-y", "-v", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", `${W}x${H}`, "-r", String(fps), "-i", "-", "-vf", "scale=1920:1080:flags=neighbor", "-c:v", "libx264", "-preset", "ultrafast", "-crf", "12", "-pix_fmt", "yuv420p", file], { input: Buffer.concat(frames) });
