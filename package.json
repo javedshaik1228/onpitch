@@ -1,0 +1,15 @@
+{
+  "name": "onpitch",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Make product ads cut to the beat of a song.",
+  "type": "module",
+  "engines": { "node": ">=22.19" },
+  "scripts": {
+    "start": "node server/index.js --open",
+    "sample": "node scripts/sample.js",
+    "render": "node scripts/render.js",
+    "test": "node --test test/*.test.js"
+  },
+  "dependencies": { "hyperframes": "0.10.71" }
+}

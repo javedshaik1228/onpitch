@@ -1,0 +1,4 @@
+node_modules/
+ads/*
+!ads/.gitkeep
+*.log

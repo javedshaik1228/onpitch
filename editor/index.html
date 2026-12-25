@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OnPitch</title>
+<link rel="icon" href="icon.svg"><link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <img src="icon.svg" alt="" width="26" height="26"><strong>OnPitch</strong>
+  <select id="ads" aria-label="Open an ad"></select>
+  <button id="new">New ad</button><button id="copy">Duplicate</button>
+  <input id="name" aria-label="Ad name" maxlength="80">
+  <span id="saved" role="status"></span>
+  <span class="gap"></span>
+  <button id="undo" title="Undo (Ctrl+Z)">Undo</button><button id="redo" title="Redo (Ctrl+Y)">Redo</button>
+  <select id="quality" aria-label="Video quality"><option value="final">Best quality, 60 fps</option><option value="draft">Quick draft, 30 fps</option></select>
+  <button id="render" class="main">Render video</button>
+</header>
+<main>
+  <section id="stage" aria-label="Preview"><div id="view"><iframe id="frame" title="Ad preview"></iframe></div></section>
+  <aside>
+    <nav role="tablist"><button role="tab" data-tab="scene">Scene</button><button role="tab" data-tab="song">Song</button><button role="tab" data-tab="brand">Brand</button></nav>
+    <div id="panel" role="tabpanel"></div>
+  </aside>
+</main>
+<footer>
+  <div class="transport">
+    <button id="play" class="main" title="Play or pause (Space)">Play</button><button id="home" title="Back to the start (Home)">Start</button>
+    <output id="time"></output><span id="sound" role="status"></span><span class="gap"></span>
+    <span id="add"></span>
+  </div>
+  <div id="track"><div id="ruler"></div><div id="blocks"></div><canvas id="wave" height="52"></canvas><div id="head"></div></div>
+  <ul id="notes" aria-label="Things to check"></ul>
+</footer>
+<dialog id="job"><h2 id="jobtitle"></h2><p id="jobtext"></p><progress id="jobbar" max="1"></progress><video id="jobvideo" controls hidden></video><div class="row"><a id="jobfile" download hidden>Save a copy</a><button id="jobcancel">Cancel render</button><button id="jobclose">Close</button></div></dialog>
+<dialog id="ask"><form method="dialog"><label for="askname">Name your ad</label><input id="askname" maxlength="80" required><div class="row"><button value="no" formnovalidate>Cancel</button><button class="main" value="yes">Create</button></div></form></dialog>
+<div id="toast" role="alert" hidden></div>
+<input type="file" id="file" hidden>
+<script type="module" src="app.js"></script>
+</body>
+</html>
