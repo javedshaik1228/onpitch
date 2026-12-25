@@ -12,7 +12,7 @@ function context(ad, t, row, asset) {
   const style = STYLES[ad.style], time = clock(t, row, style.pace);
   /** A scene's recording or picture. lead: seconds before it starts. */
   const media = (s, lead = 0) => (!s.media ? `<div class="empty">Your recording goes here</div>`
-    : s.media.kind === "video" ? `<video id="${s.id}-video" class="media" src="${asset(s.media.file)}" data-start="${round(row.start + lead)}" data-duration="${round(row.dur - lead)}" data-track-index="${20 + row.index}" muted playsinline></video>`
+    : s.media.kind === "video" ? `<video id="${s.id}-video" class="media" src="${asset(s.media.file)}" data-start="${round(row.start + lead)}" data-duration="${round(row.dur - lead)}" data-from="${round(s.clipStart ?? 0)}" data-track-index="${20 + row.index}" muted playsinline></video>`
     : `<img class="media" src="${asset(s.media.file)}" alt="">`);
   return { ...time, W, H, tall: H > W, media, songStart: t.songStart, index: row.index, start: round(row.start), brand: ad.brand, logo: ad.brand.logo && asset(ad.brand.logo), asset, style, heavy, light: heavy === 800 ? 300 : heavy };
 }
@@ -142,7 +142,7 @@ function fit() {
     el.style.setProperty("--size", el.dataset.size);
     const c = copyOf(el), max = parseFloat(el.dataset.size), mode = el.dataset.fit;
     let size = max;
-    const over = () => (mode !== "width" && c.scrollHeight > c.clientHeight + size * 0.2) || [...c.querySelectorAll(".w")].some((w) => w.offsetWidth > c.clientWidth);
+    const over = () => (mode !== "width" && Math.max(c.scrollHeight, c.firstElementChild?.offsetHeight ?? 0) > c.clientHeight + size * 0.2) || [...c.querySelectorAll(".w")].some((w) => w.offsetWidth > c.clientWidth);
     // the room under the letters of the last line counts as overflow to the browser, but not to the eye
     while (over() && size > max * (mode === "grow" ? 0.08 : 0.25)) { size -= max * (mode === "grow" ? 0.01 : 0.02); c.style.setProperty("--size", size + "px"); }
     el.style.setProperty("--size", size + "px");

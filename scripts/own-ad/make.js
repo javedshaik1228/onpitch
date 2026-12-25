@@ -8,7 +8,7 @@ import { take } from "../../server/media.js";
 import { serve } from "../../server/index.js";
 import { build } from "../../src/compose.js";
 import { warnings, timing, clean } from "../../src/model.js";
-import { launch } from "./browser.js";
+import { launch } from "../../server/browser.js";
 import { ownAd, INTRO_BAR } from "./ad.js";
 const [from, songFile, moment, shape] = process.argv.slice(2), slug = await create("OnPitch ad"), media = folder(slug, "media");
 const bring = async (file, use, name) => { const tmp = path.join(media, `up-${name}`); await copyFile(file, tmp); return take(tmp, media, use, name); };

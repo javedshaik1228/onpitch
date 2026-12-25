@@ -1,0 +1,5 @@
+{
+  "mcpServers": {
+    "onpitch": { "command": "node", "args": ["server/mcp.js"] }
+  }
+}

@@ -1,9 +1,12 @@
 # OnPitch
 
-Make product ads cut to the beat of a song. The editor opens in your browser; your files and the rendering stay on your computer. Free and open source, with no account and no AI.
+Make product ads cut to the beat of a song. Give Claude Code, Codex, Antigravity or another AI tool a product description and a song: it writes the words and builds the ad. Then change anything by hand in the editor.
+
+Free and open source. The editor, your files and the rendering stay on your computer. OnPitch has no account and no AI key of its own; it works with the AI tool you already use.
 
 ![The OnPitch editor: a preview, a timeline of scenes and the settings of one scene](docs/editor.png)
 
+- Your AI tool writes the text, picks the scenes and checks the result by looking at it
 - Nine scenes in any order, wide or vertical
 - Finds the beat of your song, so every cut lands on it
 - Punchy, smooth and playful motion
@@ -23,7 +26,41 @@ npm start
 
 The editor opens at http://localhost:4170. To look around with a finished example first, run `npm run sample`. It makes an ad from generated music and a generated recording.
 
-## Make an ad
+## Make an ad with your AI tool
+
+Connect OnPitch once. Use the full path of the folder you cloned.
+
+**Claude Code**
+
+```
+claude mcp add --scope user onpitch -- node /full/path/to/onpitch/server/mcp.js
+```
+
+**Codex**
+
+```
+codex mcp add onpitch -- node /full/path/to/onpitch/server/mcp.js
+```
+
+**Antigravity, and other tools that support MCP:** add this to the tool's MCP settings file (`mcp_config.json` in Antigravity).
+
+```json
+{
+  "mcpServers": {
+    "onpitch": { "command": "node", "args": ["/full/path/to/onpitch/server/mcp.js"] }
+  }
+}
+```
+
+Then ask, in your own words:
+
+> Make an ad with OnPitch. My product is Kettle, a kettle that boils on time. It needs no app. The song is /music/tune.mp3, and here is a recording: /videos/kettle.mp4
+
+The AI gives you a link to the ad in the editor. Keep the page open: its changes appear there as it works, yours are kept, and Undo works on both. Ask for changes ("shorter", "put the name on the change at 1:20", "make a vertical one"), then ask it to render the video.
+
+Your AI tool sees the text and pictures of the ad while it works on it, so its own privacy terms apply to those.
+
+## Make an ad by hand
 
 1. **Song:** drop one in. OnPitch finds the tempo and the bars. Press *Listen with clicks*: the clicks should land on the drums, with the high click on the first beat of each bar. If not, the buttons below it fix that.
 2. **Brand:** set the name, logo, colours and font.
@@ -41,11 +78,12 @@ Only use songs, clips and logos you have the right to use.
 
 | Path | What it does |
 | --- | --- |
-| `ads/<ad>/ad.json` | One ad. Readable, and safe to edit by hand while the editor is closed. Ads are not tracked by git. |
+| `ads/<ad>/ad.json` | One ad. Readable, and safe to edit by hand; an open editor picks up the change. Ads are not tracked by git. |
 | `src/scenes/` | One file per scene: its settings, look, movement and sounds |
 | `src/motion.js` | Movement as data, turned into native browser animation; motion styles |
 | `src/compose.js` | Turns an ad into the one page that is both previewed and rendered |
 | `server/` | Files, beat detection, sound effects, mixing and rendering |
+| `server/mcp.js` | What AI tools connect to |
 | `editor/` | The editor page |
 
 `npm test` runs the tests. `npm run render -- <ad folder>` renders without the editor.

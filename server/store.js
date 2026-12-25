@@ -1,6 +1,7 @@
 /* Ads live in ads/<folder>/: ad.json, media/, renders/. */
 import { mkdir, readFile, writeFile, readdir, rename, cp, stat } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
+import { createHash } from "node:crypto";
 import path from "node:path";
 import { clean, newAd } from "../src/model.js";
 
@@ -18,6 +19,14 @@ async function freeSlug(name) {
   const base = slugOf(name), taken = new Set(await readdir(ADS).catch(() => []));
   let slug = base; for (let i = 2; taken.has(slug); i++) slug = `${base}-${i}`;
   return slug;
+}
+/** Changes whenever the ad's file does, so two people (or a person and an AI) never overwrite each other. */
+export const version = async (slug) => createHash("sha1").update(await readFile(folder(slug, "ad.json")).catch(() => { throw problem(404, "No such ad."); })).digest("base64url");
+const busy = new Map();
+/** Saves only if the ad is still the version the caller last saw. */
+export function saveOver(slug, input, seen) {
+  const job = (busy.get(slug) ?? Promise.resolve()).then(async () => { if (seen && seen !== (await version(slug))) throw problem(412, "This ad was changed somewhere else."); const ad = await save(slug, input); return { ad, version: await version(slug) }; });
+  busy.set(slug, job.catch(() => {})); return job;
 }
 export async function load(slug) {
   try { return clean(JSON.parse(await readFile(folder(slug, "ad.json"), "utf8"))); }

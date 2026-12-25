@@ -1,6 +1,6 @@
 /* The OnPitch server. It only answers this computer. */
 import http from "node:http";
-import { createReadStream, createWriteStream } from "node:fs";
+import { createReadStream, createWriteStream, readFileSync } from "node:fs";
 import { mkdir, readdir, rm, stat, writeFile } from "node:fs/promises";
 import { pipeline } from "node:stream/promises";
 import { spawn } from "node:child_process";
@@ -13,8 +13,10 @@ import { analyse, matchInstrumental, decode, run } from "./audio.js";
 import { effect, RATE } from "./effects.js";
 import { mix } from "./mix.js";
 import { clean } from "../src/model.js";
+import { look } from "./look.js";
 
 const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".json": "application/json", ".svg": "image/svg+xml", ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp", ".mp4": "video/mp4", ".wav": "audio/wav", ".mp3": "audio/mpeg", ".m4a": "audio/mp4", ".woff2": "font/woff2", ".woff": "font/woff", ".ttf": "font/ttf", ".otf": "font/otf" };
+const VERSION = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")).version;
 const MAX_UPLOAD = 4 * 1024 ** 3;
 
 async function body(req) {
@@ -49,12 +51,13 @@ async function clicks(slug, song) {
 }
 
 async function api(req, res, url) {
-  const send = (v, code = 200) => { res.writeHead(code, { "Content-Type": "application/json", "Cache-Control": "no-store" }); res.end(JSON.stringify(v)); };
+  const send = (v, code = 200, more = {}) => { res.writeHead(code, { "Content-Type": "application/json", "Cache-Control": "no-store", ...more }); res.end(JSON.stringify(v)); };
   const [what, slug, action] = url.pathname.split("/").slice(2).map(decodeURIComponent), m = req.method;
   if (what === "jobs") { if (m === "POST" && action === "cancel") { await render.cancel(slug); return send({}); } if (m === "GET") return send(render.status(slug)); }
+  if (what === "about" && m === "GET") return send({ app: "onpitch", version: VERSION, ads: store.ADS });
   if (what !== "ads") throw store.problem(404, "Not found.");
   if (!slug) { if (m === "GET") return send(await store.list()); if (m === "POST") { const b = await body(req); return send({ slug: await store.create(String(b.name || "Untitled ad").slice(0, 80), b.from) }); } }
-  if (slug && !action) { if (m === "GET") return send(await store.load(slug)); if (m === "PUT") { await store.load(slug); return send(await store.save(slug, await body(req))); } }
+  if (slug && !action) { if (m === "GET") { const v = await store.version(slug); if (req.headers["if-none-match"] === v) { res.writeHead(304, { ETag: v }); return res.end(); } return send(await store.load(slug), 200, { ETag: v }); } if (m === "PUT") { await store.load(slug); const r = await store.saveOver(slug, await body(req), req.headers["if-match"]); return send(r.ad, 200, { ETag: r.version }); } }
   if (action === "renders" && m === "GET") { const f = await readdir(store.folder(slug, "renders")).catch(() => []); return send(f.filter((x) => x.endsWith(".mp4")).sort((a, b) => b.localeCompare(a))); }
   if (m !== "POST") throw store.problem(405, "Not allowed.");
   if (action === "media") {
@@ -77,6 +80,9 @@ async function api(req, res, url) {
     const ad = clean(await body(req)); if (!ad.song) throw store.problem(422, "Add a song first.");
     const { wav, from } = await clicks(slug, ad.song); await mkdir(store.folder(slug, ".preview"), { recursive: true }); await writeFile(store.folder(slug, ".preview", "clicks.wav"), wav);
     return send({ url: `/ads/${slug}/.preview/clicks.wav?v=${Date.now()}`, from });
+  }
+  if (action === "look") {
+    const png = await look(await store.load(slug), `http://localhost:${req.socket.localPort}`, slug, (await body(req)).times); res.writeHead(200, { "Content-Type": "image/jpeg", "Cache-Control": "no-store" }); return res.end(png);
   }
   if (action === "render") { const { id } = await render.start(slug, (await body(req)).quality); return send({ id }); }
   throw store.problem(404, "Not found.");

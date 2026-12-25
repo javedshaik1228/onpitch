@@ -23,7 +23,7 @@ export default {
   fields: [
     { key: "media", label: "Screen recording or picture", kind: "media" },
     { key: "clipStart", label: "Start the recording at", kind: "number", min: 0, step: 0.1, unit: "s", when: (s) => s.media?.kind === "video" },
-    { key: "captions", label: "Captions, one per line", kind: "lines", max: 200, hint: "Up to 4. With moving lines you can also paste timed lyrics, such as [1:20.4] words, and they follow the song." },
+    { key: "captions", label: "Captions, one per line", kind: "lines", max: 200, shown: 4, hint: "Up to 4. With moving lines you can also paste timed lyrics, such as [1:20.4] words, and they follow the song." },
     { key: "layout", label: "Layout", kind: "select", options: { beside: "Text beside", big: "Big screen", lines: "Moving lines beside" } },
     { key: "frame", label: "Frame", kind: "select", options: { browser: "Browser", plain: "Plain" } },
     { key: "address", label: "Address bar text", kind: "text", max: 40, when: (s) => s.frame === "browser" },

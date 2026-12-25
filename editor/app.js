@@ -9,18 +9,18 @@ const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.crea
 let slug, ad, chosen, tab = "scene", past = [], future = [], gaps = [];
 
 /* ---- talking to the server ---- */
-async function call(path, { method = "POST", json, file } = {}) {
-  const r = await fetch(`/api/${path}`, { method, body: file ?? (json ? JSON.stringify(json) : undefined) }).catch(() => { throw new Error("OnPitch is not running. Start it again, then reload this page."); });
+async function call(path, { method = "POST", json, file, headers, whole } = {}) {
+  const r = await fetch(`/api/${path}`, { method, headers, body: file ?? (json ? JSON.stringify(json) : undefined) }).catch(() => { throw new Error("OnPitch is not running. Start it again, then reload this page."); });
   const data = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(data.error ?? "Something went wrong.");
-  return data;
+  if (!r.ok && r.status !== 304) throw Object.assign(new Error(data.error ?? "Something went wrong."), { status: r.status });
+  return whole ? { data, status: r.status, version: r.headers.get("ETag") } : data;
 }
 let toastTimer;
 function toast(text) { $("toast").textContent = text; $("toast").hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => ($("toast").hidden = true), 7000); }
 const safely = (fn) => async (...a) => { try { return await fn(...a); } catch (e) { toast(e.message); } };
 
 /* ---- changing the ad ---- */
-let saving = Promise.resolve(), saveTimer, dirty = false, lastKey, lastAt = 0;
+let saving = Promise.resolve(), saveTimer, dirty = false, lastKey, lastAt = 0, version = null;
 /** key: edits with the same key in quick succession undo as one step. */
 function change(fn, { key, panel = true } = {}) {
   const before = JSON.stringify(ad);
@@ -40,8 +40,23 @@ function save() {
   clearTimeout(saveTimer);
   if (!dirty) return saving;
   dirty = false; const to = slug, data = ad;
-  return (saving = saving.catch(() => {}).then(() => call(`ads/${to}`, { method: "PUT", json: data })).then(() => { if (!dirty) $("saved").textContent = "Saved"; }, (e) => { dirty = true; $("saved").textContent = "Not saved"; toast(e.message); throw e; }));
+  return (saving = saving.catch(() => {}).then(() => call(`ads/${to}`, { method: "PUT", json: data, whole: true, headers: to === slug && version ? { "If-Match": version } : {} })).then((r) => { if (to === slug) version = r.version; if (!dirty) $("saved").textContent = "Saved"; }, async (e) => {
+    if (e.status === 412 && to === slug) { await follow(true); return toast("Your AI tool changed this ad at the same moment, so its version is shown. Undo brings yours back."); }
+    dirty = true; $("saved").textContent = "Not saved"; toast(e.message); throw e; }));
 }
+/** Shows changes made outside this page, by an AI tool for example. They can be undone like any other. */
+async function follow(force = false) {
+  const at = slug, r = await call(`ads/${at}`, { method: "GET", whole: true, headers: version && !force ? { "If-None-Match": version } : {} });
+  if (r.status === 304 || at !== slug || (dirty && !force) || r.version === version) return;
+  const before = JSON.stringify(ad), old = new Map(ad.scenes.map((s) => [s.id, JSON.stringify(s)])); version = r.version; ad = clean(r.data); if (JSON.stringify(ad) === before) return;
+  clearTimeout(saveTimer); dirty = false; past.push(before); if (past.length > 200) past.shift(); future = []; lastKey = null;
+  const touched = ad.scenes.find((s) => old.get(s.id) !== JSON.stringify(s)); if (touched && !playing) chosen = touched.id; else if (!ad.scenes.some((s) => s.id === chosen)) chosen = ad.scenes[0]?.id;
+  $("saved").textContent = "Updated from outside"; draw(true); show(); remix(); if (touched) peek(chosen);
+}
+async function names() { const all = await call("ads", { method: "GET" }), key = JSON.stringify(all.map((a) => [a.slug, a.name]).sort()); others = all.filter((a) => a.slug !== slug); if (key !== listed && document.activeElement !== $("ads")) { listed = key; $("ads").replaceChildren(...all.map((a) => el("option", { value: a.slug, textContent: a.name }))); $("ads").value = slug; } }
+let looks = 0, listed;
+setInterval(async () => { if (!slug || document.hidden || document.querySelector(".moving")) return; try { await saving; if (!dirty) await follow(); if (++looks % 4 === 0) await names(); } catch {} }, 1000);
+addEventListener("hashchange", () => { const to = location.hash.slice(1); if (to && to !== slug) safely(() => open(to))(); });
 addEventListener("beforeunload", (e) => { if (dirty) { save(); e.preventDefault(); } });
 
 /* ---- preview: the same page the renderer records, moved to the current time ---- */
@@ -220,7 +235,7 @@ const views = {
       el("div", { className: "row" }, el("button", { textContent: "Duplicate", onclick: () => change((a) => { const c = { ...structuredClone(s), id: newScene(s.type).id }; a.scenes.splice(i + 1, 0, c); chosen = c.id; }) }), el("button", { textContent: "Remove", onclick: () => change((a) => a.scenes.splice(i, 1)) }))];
   },
   song() {
-    const s = ad.song, add = choose("song", "audio/*", (r) => { taps = []; change((a) => { const keep = a.song; a.song = { file: r.file, name: r.name, duration: r.duration, wave: r.wave, bpm: r.bpm, first: r.first, steady: r.steady, startBar: 0, instrumental: null, instrumentalOffset: 0 }; if (keep) for (const x of a.scenes) x.vocals = false; }); });
+    const s = ad.song, add = choose("song", "audio/*", (r) => { taps = []; change((a) => { const keep = a.song; a.song = { file: r.file, name: r.name, duration: r.duration, wave: r.wave, moments: r.moments, bpm: r.bpm, first: r.first, steady: r.steady, startBar: 0, instrumental: null, instrumentalOffset: 0 }; if (keep) for (const x of a.scenes) x.vocals = false; }); });
     if (!s) return [el("h2", { textContent: "Song" }), el("p", { textContent: "Scenes last whole bars of your song, so every cut lands on the beat." }), add("Click to choose a song, or drop one here")];
     const t = timing(ad), set = (o) => { stopCheck(); change((a) => Object.assign(a.song, o)); }, beat = 60 / s.bpm, bar = beat * 4, wrap = (v, b = bar) => ((v % b) + b) % b;
     const retime = (bpm, first = s.first) => set({ bpm, first: wrap(first, 240 / bpm), startBar: Math.max(0, Math.round((t.songStart - first) / (240 / bpm))), checked: true });
@@ -291,9 +306,8 @@ $("jobcancel").onclick = safely(() => call(`jobs/${job}/cancel`)); $("jobclose")
 /* ---- opening ads ---- */
 let others = [];
 async function open(to) {
-  await save(); play(false); stopCheck(); ad = await call(`ads/${to}`, { method: "GET" }); slug = to; past = []; future = []; gaps = []; now = 0; mixKey = null; audio.removeAttribute("src"); chosen = ad.scenes[0]?.id;
-  history.replaceState(null, "", `#${slug}`); const all = await call("ads", { method: "GET" }); others = all.filter((a) => a.slug !== slug);
-  $("ads").replaceChildren(...all.map((a) => el("option", { value: a.slug, textContent: a.name }))); $("ads").value = slug; $("saved").textContent = "Saved"; draw(true); peek(chosen); show(); remix();
+  await save(); play(false); stopCheck(); const got = await call(`ads/${to}`, { method: "GET", whole: true }); ad = clean(got.data); slug = to; version = got.version; past = []; future = []; gaps = []; now = 0; mixKey = null; audio.removeAttribute("src"); chosen = ad.scenes[0]?.id;
+  history.replaceState(null, "", `#${slug}`); listed = null; $("ads").blur(); await names(); $("saved").textContent = "Saved"; draw(true); peek(chosen); show(); remix();
 }
 const ask = (value) => new Promise((ok) => { const d = $("ask"); $("askname").value = value; d.returnValue = ""; d.onclose = () => ok(d.returnValue === "yes" && $("askname").value.trim()); d.showModal(); $("askname").select(); });
 const make = safely(async (from) => { const name = await ask(from ? `${ad.name} copy` : "My ad"); if (!name) return; await save(); const { slug: s } = await call("ads", { json: { name, from } }); await open(s); });

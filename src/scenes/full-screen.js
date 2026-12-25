@@ -13,7 +13,7 @@ export default {
     { key: "keys", label: "Keys to press first", kind: "text", max: 24, hint: "Joined with +, such as Shift + L. Leave empty to skip." },
     { key: "media", label: "Recording or picture", kind: "media" },
     { key: "clipStart", label: "Start the recording at", kind: "number", min: 0, step: 0.1, unit: "s", when: (s) => s.media?.kind === "video" },
-    { key: "lines", label: "Lines, one per row", kind: "lines", max: 200, hint: "Up to 6, spread over the beats. Or paste timed lyrics, such as [1:20.4] words, and they follow the song." },
+    { key: "lines", label: "Lines, one per row", kind: "lines", max: 200, shown: 6, hint: "Up to 6, spread over the beats. Or paste timed lyrics, such as [1:20.4] words, and they follow the song." },
     { key: "bg", label: "Background", kind: "select", options: { dark: "Dark", light: "Light", accent: "Main colour" } },
     { key: "glow", label: "Colour glow", kind: "toggle", when: (s) => s.bg === "dark" },
   ],

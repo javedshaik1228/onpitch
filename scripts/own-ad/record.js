@@ -4,7 +4,7 @@
 import { spawn } from "node:child_process";
 import { copyFile, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { launch } from "./browser.js";
+import { launch } from "../../server/browser.js";
 import { ownAd, INTRO_BAR } from "./ad.js";
 const [take, out, ads, songFile, moment] = process.argv.slice(2), FPS = 60, BAR = 2, SONG = `on-melancholy-hill${path.extname(songFile)}`;
 process.env.ONPITCH_ADS = path.join(path.resolve(ads), `${take}-${Date.now().toString(36)}`);

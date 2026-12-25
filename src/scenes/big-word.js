@@ -15,7 +15,7 @@ export default {
     const id = s.id, base = c.tall ? 1330 : 850;
     return `${s.glow && s.bg === "dark" ? `<div class="glow" id="${id}-glow"></div>` : ""}
       <div class="base" id="${id}-line" style="top:${base}px"></div>
-      <div class="big" id="${id}-word" data-fit style="position:absolute;left:70px;width:${c.W - 140}px;top:${base - (c.tall ? 560 : 330)}px;height:${c.tall ? 540 : 310}px;text-align:center;display:flex;flex-direction:column;justify-content:flex-end;transform-origin:50% 100%;--size:${c.tall ? 250 : 290}px"><div>${words(id, s.text).html}</div></div>
+      <div class="big" id="${id}-word" data-fit style="position:absolute;left:70px;width:${c.W - 140}px;top:${base - (c.tall ? 600 : 370)}px;height:${c.tall ? 540 : 310}px;text-align:center;display:flex;flex-direction:column;justify-content:flex-end;transform-origin:50% 100%;--size:${c.tall ? 250 : 290}px"><div>${words(id, s.text).html}</div></div>
       ${s.note ? `<div class="small note" id="${id}-note" style="top:${base + 46}px">${esc(s.note)}</div>` : ""}`;
   },
   motion(s, c, m) {

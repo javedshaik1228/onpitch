@@ -151,9 +151,27 @@ export function outline(x, points) {
   return out.map((v) => Math.round((v / top) * 100) / 100);
 }
 
+/** The bar lines where the song changes the most, strongest first: good places for a reveal. */
+export function findMoments(x, { bpm, first }, most = 6) {
+  const F = features(x), bar = 240 / bpm, bars = Math.floor((x.length / RATE - first) / bar), row = Array.from({ length: bars }, () => new Float64Array(F.bands));
+  for (let b = 0; b < bars; b++) { const from = Math.max(0, Math.round((first + b * bar) * F.rate)), to = Math.min(F.frames, Math.round((first + (b + 1) * bar) * F.rate)); for (let i = from; i < to; i++) for (let j = 0; j < F.bands; j++) row[b][j] += F.spec[i * F.bands + j] / (to - from || 1); }
+  const span = 4, mean = (a, b, j) => { let s = 0; for (let k = a; k < b; k++) s += row[k][j]; return s / (b - a); }, all = [];
+  const level = row.map((v) => v.reduce((a, b) => a + b, 0)), usual = [...level].sort((a, b) => a - b)[bars >> 1] ?? 0;
+  for (let b = 2; b < bars - 2; b++) {
+    const w = Math.min(span, b, bars - b); let change = 0, lift = 0;
+    if (level.slice(b, b + w).some((v) => v < usual * 0.4)) continue; // fading out is not a moment
+    for (let j = 0; j < F.bands; j++) { const d = mean(b, b + w, j) - mean(b - w, b, j); change += Math.abs(d); lift += d; }
+    all.push({ bar: b, time: Math.round((first + b * bar) * 100) / 100, change: change / F.bands, lift: lift / F.bands });
+  }
+  const out = [];
+  for (const m of all.sort((a, b) => b.change - a.change)) if (out.length < most && out.every((o) => Math.abs(o.bar - m.bar) >= span)) out.push(m);
+  const top = out[0]?.change || 1;
+  return out.map((m) => ({ time: m.time, strength: Math.round((m.change / top) * 100) / 100, energy: Math.abs(m.lift) < 0.4 * m.change ? "similar" : m.lift > 0 ? "rises" : "drops" }));
+}
+
 export async function analyse(file) {
-  const x = await decode(file, RATE, 1);
-  return { duration: Math.round((x.length / RATE) * 1000) / 1000, wave: outline(x, 1200), ...findBeat(x) };
+  const x = await decode(file, RATE, 1), beat = findBeat(x);
+  return { duration: Math.round((x.length / RATE) * 1000) / 1000, wave: outline(x, 1200), ...beat, moments: findMoments(x, beat) };
 }
 
 /** Seconds to add to a time in the song to get the same moment in its instrumental,
