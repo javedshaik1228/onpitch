@@ -34,7 +34,9 @@ export async function take(tmp, dir, use, name) {
     await run("ffmpeg", ["-y", "-v", "error", "-i", tmp, "-an", "-vf", "scale='trunc(min(2560,iw)/2)*2':-2:out_color_matrix=bt709:out_range=tv,fps='min(60,source_fps)'", "-c:v", "libx264", "-preset", "veryfast", "-crf", "16", "-g", "12", "-pix_fmt", "yuv420p", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-color_range", "tv", "-movflags", "+faststart", path.join(dir, file)])
       .catch(() => { throw problem(422, "That video could not be read."); });
     await rm(tmp, { force: true });
-    return { kind, file, name, ...(await info(path.join(dir, file))) };
+    const facts = await info(path.join(dir, file)), poster = `${stem}-${id}.jpg`; // a still, for scenes that show many clips at once
+    await run("ffmpeg", ["-y", "-v", "error", "-ss", String(facts.duration * 0.4), "-i", path.join(dir, file), "-frames:v", "1", "-vf", "scale=960:-2:in_color_matrix=bt709:out_color_matrix=bt601:out_range=pc,format=yuvj420p", "-q:v", "3", path.join(dir, poster)]);
+    return { kind, file, name, poster, ...facts };
   }
   if (kind === "song" && !(await info(tmp).catch(() => ({}))).audio) throw problem(422, "That file has no sound in it.");
   const file = `${stem}-${id}${ext}`;

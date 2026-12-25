@@ -3,7 +3,7 @@ import { spawn } from "node:child_process";
 import { mkdir, writeFile, copyFile, rm } from "node:fs/promises";
 import { createRequire } from "node:module";
 import path from "node:path";
-import { build } from "../src/compose.js";
+import { build, extraFonts } from "../src/compose.js";
 import { SCENES } from "../src/scenes/index.js";
 import { timing, FONTS } from "../src/model.js";
 import { mix } from "./mix.js";
@@ -22,16 +22,16 @@ export async function prepare(slug, ad, dir) {
   await mkdir(path.join(dir, "assets"), { recursive: true });
   const media = folder(slug, "media"), t = timing(ad), used = new Set([ad.brand.logo, ad.brand.fontFile].filter(Boolean)), page = structuredClone(ad);
   for (const { scene, dur, index } of t.scenes) {
-    const clip = SCENES[scene.type].clip?.(scene), out = page.scenes[index];
+    const clip = SCENES[scene.type].clip?.(scene, t.beat), length = dur - (clip?.lead ?? 0), out = page.scenes[index];
+    for (const f of SCENES[scene.type].files?.(scene) ?? []) used.add(f);
     if (!clip) { if (scene.media) used.add(scene.media.file); continue; }
     // cut to the exact length, holding the last frame if the recording is short
     const file = `clip-${index}.mp4`, from = Math.min(clip.from, Math.max(0, clip.duration - 0.1));
-    await run("ffmpeg", ["-y", "-v", "error", "-ss", String(from), "-i", path.join(media, clip.file), "-an", "-vf", `fps=60,tpad=stop_mode=clone:stop_duration=${dur.toFixed(3)}`, "-t", (dur + 0.05).toFixed(3), "-c:v", "libx264", "-preset", "veryfast", "-crf", "14", "-g", "30", "-pix_fmt", "yuv420p", path.join(dir, "assets", file)]);
+    await run("ffmpeg", ["-y", "-v", "error", "-ss", String(from), "-i", path.join(media, clip.file), "-an", "-vf", `fps=60,tpad=stop_mode=clone:stop_duration=${length.toFixed(3)}`, "-t", (length + 0.05).toFixed(3), "-c:v", "libx264", "-preset", "veryfast", "-crf", "14", "-g", "30", "-pix_fmt", "yuv420p", path.join(dir, "assets", file)]);
     out.media.file = file; out.clipStart = 0;
   }
   for (const f of used) await copyFile(path.join(media, f), path.join(dir, "assets", f));
-  const font = FONTS[ad.brand.font];
-  if (font) await copyFile(path.join(ROOT, "editor/fonts", font.file), path.join(dir, "assets", font.file));
+  for (const font of [FONTS[ad.brand.font], ...extraFonts(ad)].filter(Boolean)) await copyFile(path.join(ROOT, "editor/fonts", font.file), path.join(dir, "assets", font.file));
   const sound = await mix(ad, media, path.join(dir, "assets/music.wav"));
   const asset = (f) => `assets/${encodeURIComponent(f)}`;
   await writeFile(path.join(dir, "index.html"), build(page, { asset, fontUrl: asset, audio: "assets/music.wav" }));

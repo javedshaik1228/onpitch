@@ -13,7 +13,7 @@ export default {
   bars: 4, music: "soft", min: (s, beat) => Math.max(2, Math.ceil((plan(s, { beat }).card + 6) / 4)),
   defaults: { claims: "No fuss.\nNo sign-up.", title: "", line1: "You make it.", line2: "Now show it.", button: "yourproduct.com", bg: "dark", glow: true },
   fields: [
-    { key: "claims", label: "Short claims, one per line", kind: "lines", max: 4 },
+    { key: "claims", label: "Short claims, one per line", kind: "lines", max: 4, peek: 0.25 },
     { key: "title", label: "Name", kind: "text", max: 24, hint: "Leave empty to use the brand name." },
     { key: "line1", label: "Closing line, first half", kind: "text", max: 40 },
     { key: "line2", label: "Closing line, second half", kind: "text", max: 40 },
@@ -33,11 +33,11 @@ export default {
   html(s, c) {
     const id = s.id, p = plan(s, c), n = nameHTML(id, s.title || c.brand.name);
     return `${s.glow && s.bg === "dark" ? `<div class="glow" id="${id}-glow"></div>` : ""}
-      ${p.list.length ? `<div class="big claims" id="${id}-claims" data-fit style="--size:180px">${p.list.map((t, i) => `<div id="${id}-row${i}">${words(`${id}-${i}`, t).html}</div>`).join("")}</div>` : ""}
+      ${p.list.length ? `<div class="big claims" id="${id}-claims" data-fit style="--size:${c.tall ? 170 : 180}px">${p.list.map((t, i) => `<div id="${id}-row${i}">${words(`${id}-${i}`, t).html}</div>`).join("")}</div>` : ""}
       <div class="stage end" id="${id}-card">
-        <div class="row" data-group="1500"><div class="vline short" id="${id}-line"></div>${n.html}</div>
+        <div class="row" data-group="${c.tall ? 940 : 1500}"><div class="vline short" id="${id}-line"></div>${n.html}</div>
         <div class="tag">${s.line1 ? `<span id="${id}-l1">${esc(s.line1)}</span>` : ""} ${s.line2 ? `<span id="${id}-l2">${esc(s.line2)}</span>` : ""}</div>
-        ${s.button ? `<div class="btn" id="${id}-btn">${esc(s.button)}</div>` : ""}
+        ${s.button ? `<div class="btn" id="${id}-btn" style="font-size:${Math.min(c.tall ? 44 : 38, (c.W - 230) / (s.button.length * 0.58)).toFixed(1)}px">${esc(s.button)}</div>` : ""}
       </div>`;
   },
   motion(s, c, m) {

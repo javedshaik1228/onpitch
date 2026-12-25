@@ -28,7 +28,9 @@
   <div class="transport">
     <button id="play" class="main" title="Play or pause (Space)">Play</button><button id="home" title="Back to the start (Home)">Start</button>
     <output id="time"></output><span id="sound" role="status"></span><span class="gap"></span>
-    <span id="add"></span>
+    <span class="choice" id="shape" role="group" aria-label="Video shape"></span>
+    <span class="choice" id="style" role="group" aria-label="Motion style"></span>
+    <button id="adder" popovertarget="add">+ Add scene</button><div id="add" popover></div>
   </div>
   <div id="track"><div id="ruler"></div><div id="blocks"></div><canvas id="wave" height="52"></canvas><div id="head"></div></div>
   <ul id="notes" aria-label="Things to check"></ul>

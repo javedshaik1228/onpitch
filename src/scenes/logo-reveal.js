@@ -19,14 +19,14 @@ export default {
   ],
   html(s, c) {
     const id = s.id, n = nameHTML(id, s.title || c.brand.name);
-    return `<div class="stage row" data-group="1640">
-      ${s.logo && c.logo ? `<div id="${id}-logo">${logoHTML(c, 300)}</div>` : ""}
-      <div class="vline" id="${id}-line"></div>
+    const logo = s.logo && c.logo ? `<div id="${id}-logo">${logoHTML(c, c.tall ? 330 : 300)}</div>` : "";
+    const name = `<div class="vline" id="${id}-line"></div>
       <div class="col" id="${id}-col">
         ${s.intro ? `<div class="small soft" id="${id}-intro">${esc(s.intro)}</div>` : ""}
         ${n.html}
         ${s.tagline ? `<div class="small" id="${id}-tag">${esc(s.tagline)}</div>` : ""}
-      </div></div>`;
+      </div>`;
+    return c.tall ? `<div class="stage upright">${logo}<div class="row" data-group="940">${name}</div></div>` : `<div class="stage row" data-group="1640">${logo}${name}</div>`;
   },
   motion(s, c, m) {
     const id = s.id, { u, dur, beat, style } = c, ids = nameHTML(id, s.title || c.brand.name).ids;

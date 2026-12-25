@@ -1,6 +1,8 @@
 import { SCENES } from "/src/scenes/index.js";
 import { build } from "/src/compose.js";
 import { newScene, clean, timing, warnings, SHAPES, MUSIC, FONTS } from "/src/model.js";
+import { STYLES } from "/src/motion.js";
+import { ICONS } from "/icons.js";
 
 const $ = (id) => document.getElementById(id);
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); for (const [k, v] of Object.entries(props)) if (k.includes("-")) e.setAttribute(k, v); e.append(...kids.filter((k) => k != null)); return e; };
@@ -78,7 +80,11 @@ function clockFace() {
   $("time").textContent = `${f(now)} / ${f(t.total)}  ·  bar ${Math.min(t.bars, Math.floor(now / t.bar + 1e-6) + 1)} of ${t.bars}`;
   $("head").style.translate = `${(t.total ? now / t.total : 0) * $("track").clientWidth}px 0`;
 }
+let until = null;
+/** Plays just the chosen scene, to show what a motion style does. */
+function sample() { const r = timing(ad).scenes.find((x) => x.scene.id === chosen); if (!r) return; play(false); seek(r.start); play(true); until = r.start + r.dur; }
 async function play(on = !playing) {
+  until = null;
   if (on && !ad.scenes.length) return;
   if (on) {
     stopCheck();
@@ -92,12 +98,13 @@ function tick() {
   if (!playing) return;
   let t = (performance.now() - anchor) / 1000;
   if (audio.src && !audio.paused && !audio.ended) { const off = audio.currentTime - t; if (Math.abs(off) > 0.15) t = audio.currentTime; else t += off * 0.1; anchor = performance.now() - t * 1000; } // the sound leads
+  if (until != null && t >= until - 0.02) { play(false); return peek(chosen); }
   if (t >= timing(ad).total) { play(false); return seek(0); }
   now = t; place(); clockFace(); requestAnimationFrame(tick);
 }
 let mixTimer, mixing = 0, mixKey;
 /** What the soundtrack depends on. Text and colour changes leave it alone. */
-const soundKey = () => JSON.stringify([ad.song && { ...ad.song, wave: 0 }, ad.scenes.map(({ focusX, focusY, bg, intro, tagline, line1, line2, address, ...s }) => s)]);
+const soundKey = () => JSON.stringify([ad.style, ad.song && { ...ad.song, wave: 0 }, ad.scenes.map(({ focusX, focusY, bg, intro, tagline, line1, line2, address, ...s }) => s)]);
 function remix() {
   const key = soundKey(); if (key === mixKey) return; mixKey = key;
   const turn = ++mixing; clearTimeout(mixTimer); $("sound").textContent = "Updating the sound…";
@@ -111,6 +118,7 @@ function remix() {
 }
 
 /* ---- timeline ---- */
+let drawn;
 function draw(panel) {
   const t = timing(ad), pct = (bars) => `${(bars / (t.bars || 1)) * 100}%`;
   $("name").value !== ad.name && document.activeElement !== $("name") && ($("name").value = ad.name);
@@ -121,11 +129,14 @@ function draw(panel) {
     const b = el("button", { className: "block", "aria-pressed": String(scene.id === chosen), title: "Drag to move. Drag the right edge to change the length." }, el("b", { textContent: SCENES[scene.type].name }), el("small", { textContent: `${scene.bars} bars · ${dur.toFixed(1)} s · ${MUSIC[scene.music]}${scene.vocals && ad.song?.instrumental ? " + vocals" : ""}` }), el("i"));
     b.style.left = pct(startBar); b.style.width = pct(scene.bars); b.dataset.id = scene.id; b.onpointerdown = grab; b.onclick = () => pick(scene.id); return b;
   }));
+  for (const [key, names] of [["shape", { wide: "Wide", tall: "Vertical" }], ["style", Object.fromEntries(Object.entries(STYLES).map(([k, s]) => [k, s.name]))]])
+    $(key).replaceChildren(...Object.entries(names).map(([k, name]) => el("button", { textContent: name, "aria-pressed": String(ad[key] === k), onclick: () => { change((a) => { a[key] = k; }); if (key === "style") sample(); else if (!playing) peek(chosen); } })));
+  if (drawn !== ad.shape) { drawn = ad.shape; size(); }
   wave(t); clockFace(); notes(); if (panel) panelDraw();
 }
 function pick(id) { chosen = id; tab = "scene"; document.querySelectorAll(".block").forEach((b) => b.setAttribute("aria-pressed", b.dataset.id === id)); panelDraw(); peek(id); }
 /** While paused, shows a scene once its text has arrived, so edits can be seen. */
-function peek(id) { const r = timing(ad).scenes.find((x) => x.scene.id === id); if (!r || playing) return; const settled = r.start + Math.min(r.dur * 0.6, 2.2); if (now < settled || now >= r.start + r.dur) seek(settled); }
+function peek(id, share) { const r = timing(ad).scenes.find((x) => x.scene.id === id); if (!r || playing) return; const settled = r.start + (share ? r.dur * share : r.scene.type === "demo" ? Math.min(r.dur * 0.6, 2.2) : r.dur * 0.72); if (share || now < settled || now >= r.start + r.dur) seek(settled); }
 function grab(e) {
   if (e.button) return;
   const block = e.currentTarget, id = block.dataset.id, x0 = e.clientX, t = timing(ad), px = $("track").clientWidth / t.bars, row = t.scenes.find((r) => r.scene.id === id), size = e.target.tagName === "I";
@@ -165,26 +176,30 @@ const scrub = (e) => { const go = (x) => { const b = $("track").getBoundingClien
 $("ruler").onpointerdown = $("wave").onpointerdown = scrub;
 
 /* ---- side panel ---- */
-function choose(use, accept, done) {
-  const slot = async (file, box) => {
-    if (!file) return; box.classList.add("busy"); box.textContent = use === "song" ? "Finding the beat…" : use === "instrumental" ? "Lining it up with the song…" : "Adding…"; const to = slug;
-    try { await save(); const r = await call(`ads/${to}/media?use=${use}&name=${encodeURIComponent(file.name)}`, { file }); if (to === slug) done(r); } catch (e) { toast(e.message); } finally { panelDraw(); }
+function choose(use, accept, done, many = false) {
+  const slot = async (files, box) => {
+    if (!files.length) return; box.classList.add("busy"); box.textContent = use === "song" ? "Finding the beat…" : use === "instrumental" ? "Lining it up with the song…" : "Adding…"; const to = slug;
+    try { await save(); for (const file of many ? [...files] : [files[0]]) { const r = await call(`ads/${to}/media?use=${use}&name=${encodeURIComponent(file.name)}`, { file }); if (to === slug) done(r); } } catch (e) { toast(e.message); } finally { panelDraw(); }
   };
-  return (text) => { const b = el("button", { className: "drop", textContent: text, onclick: () => { const f = $("file"); f.accept = accept; f.value = ""; f.onchange = () => slot(f.files[0], b); f.click(); } }); b.ondragover = (e) => { e.preventDefault(); b.classList.add("over"); }; b.ondragleave = () => b.classList.remove("over"); b.ondrop = (e) => { e.preventDefault(); slot(e.dataTransfer.files[0], b); }; return b; };
+  return (text) => { const b = el("button", { className: "drop", textContent: text, onclick: () => { const f = $("file"); f.accept = accept; f.multiple = many; f.value = ""; f.onchange = () => slot(f.files, b); f.click(); } }); b.ondragover = (e) => { e.preventDefault(); b.classList.add("over"); }; b.ondragleave = () => b.classList.remove("over"); b.ondrop = (e) => { e.preventDefault(); slot(e.dataTransfer.files, b); }; return b; };
 }
 const label = (text, input, hint) => el("label", {}, el("span", { textContent: text }), input, hint ? el("small", { textContent: hint }) : null);
 const select = (options, value, on) => { const s = el("select", { onchange: () => on(s.value) }, ...Object.entries(options).map(([v, t]) => el("option", { value: v, textContent: t }))); s.value = value; return s; };
 const check = (text, value, on) => { const i = el("input", { type: "checkbox", checked: value, onchange: () => on(i.checked) }), l = el("label", { className: "check" }, i, el("span", { textContent: text })); return l; };
 
 function field(f, s) {
-  const set = (v, opt) => change((a) => { a.scenes.find((x) => x.id === s.id)[f.key] = v; peek(s.id); }, opt), quiet = { key: `${s.id}.${f.key}`, panel: false };
+  const set = (v, opt) => change((a) => { a.scenes.find((x) => x.id === s.id)[f.key] = v; peek(s.id, f.peek); }, opt), quiet = { key: `${s.id}.${f.key}`, panel: false };
   if (f.kind === "text") return label(f.label, el("input", { value: s[f.key] ?? "", maxLength: f.max, oninput: (e) => set(e.target.value, quiet) }), f.hint);
-  if (f.kind === "lines") return label(f.label, el("textarea", { rows: 3, value: s[f.key] ?? "", oninput: (e) => set(e.target.value.split("\n").slice(0, f.max).join("\n"), quiet) }), `Up to ${f.max} lines.`);
+  if (f.kind === "lines") return label(f.label, el("textarea", { rows: 3, value: s[f.key] ?? "", oninput: (e) => set(e.target.value.split("\n").slice(0, f.max).join("\n"), quiet) }), f.hint ?? `Up to ${f.max} lines.`);
   if (f.kind === "number") return label(`${f.label} (${f.unit})`, el("input", { type: "number", min: f.min, step: f.step, max: Math.max(0, (s.media?.duration ?? 1) - 0.1).toFixed(1), value: s[f.key], oninput: (e) => { const v = Number(e.target.value); if (Number.isFinite(v)) set(Math.min(Math.max(0, v), Math.max(0, (s.media?.duration ?? 1) - 0.1)), quiet); } }));
   if (f.kind === "range") { const text = () => `${f.label}: ${s[f.key]}${f.unit}`, l = label(text(), el("input", { type: "range", min: f.min, max: f.max, step: f.step ?? 1, value: s[f.key], oninput: (e) => { s[f.key] = Number(e.target.value); l.firstChild.textContent = text(); set(Number(e.target.value), quiet); } })); return l; }
   if (f.kind === "select") return label(f.label, select(f.options, s[f.key], (v) => set(v)));
   if (f.kind === "toggle") return check(f.label, s[f.key], (v) => set(v));
   if (f.kind === "media") return el("div", { className: "item" }, el("span", { textContent: f.label }), choose("clip", "video/*,image/*,.mkv,.mov", (r) => change((a) => { const x = a.scenes.find((y) => y.id === s.id); if (x) { x.media = { file: r.file, kind: r.kind, name: r.name, duration: r.duration ?? 0 }; x.clipStart = 0; } }))(s.media ? `${s.media.name}. Click or drop to replace.` : "Click to choose, or drop a file here"));
+  if (f.kind === "medias") {
+    const add = (r) => change((a) => { const x = a.scenes.find((y) => y.id === s.id); if (x && x[f.key].length < f.max) x[f.key].push({ file: r.file, poster: r.poster ?? r.file, kind: r.kind, name: r.name }); });
+    return el("div", { className: "item" }, el("span", { textContent: `${f.label} (${s[f.key].length} of ${f.max})` }), s[f.key].length ? el("div", { className: "clips" }, ...s[f.key].map((it, i) => el("button", { "aria-label": `Remove ${it.name}`, onclick: () => set(s[f.key].filter((_, k) => k !== i)) }, el("img", { src: asset(it.poster), alt: "" })))) : null, s[f.key].length < f.max ? choose("clip", "video/*,image/*,.mkv,.mov", add, true)("Click to choose, or drop several files here") : null, el("small", { textContent: f.hint }));
+  }
   if (f.kind === "focus") {
     const dot = el("i"), at = (x, y) => { dot.style.left = `${x}%`; dot.style.top = `${y}%`; }, box = el("div", { className: "focus" }, s.media ? el(s.media.kind === "video" ? "video" : "img", { src: asset(s.media.file) + (s.media.kind === "video" ? `#t=${s.clipStart + 1}` : ""), muted: true }) : null, dot); at(s.focusX, s.focusY);
     box.onpointerdown = (e) => { box.setPointerCapture(e.pointerId); const go = (m) => { const b = box.getBoundingClientRect(), p = (v) => Math.round(Math.min(100, Math.max(0, v * 100))), x = p((m.clientX - b.left) / b.width), y = p((m.clientY - b.top) / b.height); at(x, y); change((a) => Object.assign(a.scenes.find((q) => q.id === s.id), { focusX: x, focusY: y }), { key: `${s.id}.focus`, panel: false }); }; go(e); box.onpointermove = go; box.onpointerup = box.onpointercancel = () => (box.onpointermove = null); };
@@ -286,7 +301,8 @@ $("new").onclick = () => make(); $("copy").onclick = () => make(slug); $("ads").
 $("name").oninput = (e) => change((a) => { a.name = e.target.value || "Untitled ad"; }, { key: "name", panel: false });
 $("undo").onclick = () => step(past, future); $("redo").onclick = () => step(future, past); $("play").onclick = () => play(); $("home").onclick = () => seek(0);
 document.querySelectorAll("[data-tab]").forEach((b) => (b.onclick = () => { tab = b.dataset.tab; panelDraw(); }));
-$("add").append(...Object.values(SCENES).map((d) => el("button", { textContent: `+ ${d.name}`, title: d.about, onclick: () => change((a) => { const s = newScene(d.type), i = a.scenes.findIndex((x) => x.id === chosen); a.scenes.splice(i + 1, 0, s); chosen = s.id; tab = "scene"; }) })));
+const icon = (type) => { const t = document.createElement("template"); t.innerHTML = `<svg viewBox="0 0 96 54" aria-hidden="true">${ICONS[type]}</svg>`; return t.content.firstChild; };
+$("add").append(...Object.values(SCENES).map((d) => el("button", { "data-type": d.type, onclick: () => { $("add").hidePopover(); change((a) => { const s = newScene(d.type), i = a.scenes.findIndex((x) => x.id === chosen); a.scenes.splice(i + 1, 0, s); chosen = s.id; tab = "scene"; }); peek(chosen); } }, icon(d.type), el("b", { textContent: d.name }), el("small", { textContent: d.about }))));
 addEventListener("keydown", (e) => {
   const typing = /^(input|textarea|select)$/i.test(e.target.tagName) && e.target.type !== "checkbox" && e.target.type !== "range"; if (document.querySelector("dialog[open]")) return;
   if ((e.ctrlKey || e.metaKey) && !typing && /^[zy]$/i.test(e.key)) { e.preventDefault(); e.key.toLowerCase() === "y" || e.shiftKey ? step(future, past) : step(past, future); }

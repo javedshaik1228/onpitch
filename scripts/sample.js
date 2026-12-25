@@ -1,8 +1,8 @@
 /* Makes a sample ad from generated music and a generated recording, so nothing in it belongs to anyone else. */
-import { writeFile, mkdir, rm } from "node:fs/promises";
+import { writeFile, copyFile, mkdir, rm } from "node:fs/promises";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
-import { create, folder, save, load, ADS } from "../server/store.js";
+import { create, folder, save, load, ADS, ROOT } from "../server/store.js";
 import { run, analyse } from "../server/audio.js";
 import { take } from "../server/media.js";
 import { song } from "../test/synth.js";
@@ -28,12 +28,12 @@ export async function sample(name = "Sample ad") {
   await writeFile(raw, Buffer.from(x.buffer)); await run("ffmpeg", ["-y", "-v", "error", "-f", "f32le", "-ar", String(rate), "-ac", "1", "-i", raw, path.join(dir, "up.wav")]); await rm(raw);
   await recording(path.join(dir, "up.mp4"));
   const s = await take(path.join(dir, "up.wav"), dir, "song", "sample-beat.wav"), v = await take(path.join(dir, "up.mp4"), dir, "clip", "sample-app.mp4"), ad = await load(slug);
-  await writeFile(path.join(dir, "logo.svg"), '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><circle cx="50" cy="50" r="48" fill="#ff5b3d"/><path d="M28 66V44M50 72V28M72 66V52" stroke="#fff" stroke-width="11" stroke-linecap="round"/></svg>');
-  Object.assign(ad.brand, { name: "Tally", accent: "#ff5b3d", logo: "logo.svg" });
+  await copyFile(path.join(ROOT, "editor/icon.svg"), path.join(dir, "logo.svg"));
+  Object.assign(ad.brand, { name: "OnPitch", accent: "#ffb454", light: "#f4f3f0", dark: "#1d1d20", logo: "logo.svg" });
   ad.song = { file: s.file, name: s.name, startBar: 2, ...(await analyse(path.join(dir, s.file))) };
-  Object.assign(ad.scenes[0], { tagline: "Your numbers, at a glance.", bars: 2, music: "build" });
-  Object.assign(ad.scenes[1], { media: { file: v.file, kind: v.kind, name: v.name, duration: v.duration }, captions: "Open the app.\nSee the day.", address: "tally.example", focusX: 76, focusY: 40 });
-  Object.assign(ad.scenes[2], { claims: "No setup.\nNo sign-up.", line1: "Stop guessing.", line2: "Start counting.", button: "tally.example" });
+  Object.assign(ad.scenes[0], { tagline: "Product ads, cut to the beat.", bars: 2, music: "build" });
+  Object.assign(ad.scenes[1], { media: { file: v.file, kind: v.kind, name: v.name, duration: v.duration }, captions: "Open the app.\nSee the day.", address: "OnPitch", focusX: 76, focusY: 40 });
+  Object.assign(ad.scenes[2], { claims: "No uploads.\nNo subscription.", line1: "Make your pitch.", line2: "Make it move.", button: "Runs on your own computer" });
   await save(slug, ad); return slug;
 }
 if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) console.log(`Made ads/${await sample()}. Open it in the editor.`);

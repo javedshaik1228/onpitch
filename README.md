@@ -17,10 +17,13 @@ The editor opens at http://localhost:4170. To look around with a finished exampl
 
 1. **Song:** drop one in. OnPitch finds the tempo and the bars. Press *Listen with clicks*: the clicks should land on the drums, with the high click on the first beat of each bar. If not, the buttons below it fix that.
 2. **Brand:** set the name, logo, colours and font.
-3. **Scenes:** drag them to reorder, drag the right edge to change the length, click one to edit it.
-4. **Render video:** the result is saved in `ads/<your ad>/renders/`.
+3. **Scenes:** *Add scene* shows all nine. Drag them to reorder, drag the right edge to change the length, click one to edit it.
+4. **Shape and style:** the buttons above the timeline switch between wide and vertical, and between the punchy, smooth and playful motion styles. The same ad works in all of them.
+5. **Render video:** the result is saved in `ads/<your ad>/renders/`.
 
 If you also add the song's instrumental, OnPitch lines the two up and you choose which scenes have vocals.
+
+In the full-screen feature, and in a product demo with moving lines, you can paste timed lyrics such as `[1:20.4] words`. They follow the song.
 
 Only use songs, clips and logos you have the right to use.
 
@@ -39,11 +42,11 @@ Only use songs, clips and logos you have the right to use.
 
 ## OnPitch's own ad
 
-`scripts/own-ad/` makes the ad for OnPitch: `song.js` writes the music, `record.js` films the editor and `make.js` puts the ad together.
+`scripts/own-ad/` makes the ad for OnPitch, with footage of OnPitch building that same ad. `record.js` films the editor, `ad.js` holds the ad and `make.js` puts it together with a song you give it.
 
 ## Adding a scene
 
-Copy a file in `src/scenes/`, change its `type`, and add it to `src/scenes/index.js`. A scene gives `fields` (its settings), `html`, `motion` and `sounds`. Times come from `c.beat`, so everything stays on the song.
+Copy a file in `src/scenes/`, change its `type`, and add it to `src/scenes/index.js` and `editor/icons.js`. Read `c.tall` for the vertical layout and take easings from `c.style`, so it fits every shape and style. A scene gives `fields` (its settings), `html`, `motion` and `sounds`. Times come from `c.beat`, so everything stays on the song.
 
 ## Credits
 

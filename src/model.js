@@ -2,8 +2,9 @@
    Used by the editor, the server and the tests. */
 import { SCENES } from "./scenes/index.js";
 import { STYLES } from "./motion.js";
+import { contrast, inkOn } from "./colour.js";
 
-export const SHAPES = { wide: { name: "Wide 16:9", W: 1920, H: 1080 } };
+export const SHAPES = { wide: { name: "Wide 16:9", W: 1920, H: 1080 }, tall: { name: "Vertical 9:16", W: 1080, H: 1920 } };
 export const MUSIC = { soft: "Soft", build: "Building", full: "Full" };
 export const FONTS = {
   figtree: { name: "Figtree", family: "Figtree", file: "figtree-latin-wght-normal.woff2", weight: "300 900" },
@@ -42,18 +43,13 @@ export function timing(ad) {
 }
 
 /** What a scene gets to know about its place in the song. */
-export function clock(t, row) {
-  const k = Math.min(1.25, Math.max(0.6, t.beat / 0.42));
+export function clock(t, row, pace = 1) {
+  const k = Math.min(1.25, Math.max(0.6, t.beat / 0.42)) * (t.beat > 0.35 ? pace : 1); // fast songs have no room for longer moves
   return { beat: t.beat, bar: t.bar, beats: row.scene.bars * 4, dur: row.dur, u: (s) => s * k, first: row.index === 0, last: row.index === t.scenes.length - 1 };
 }
 
 const HEX = /^#[0-9a-f]{6}$/i;
-const lum = (hex) => {
-  const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
-};
-export const contrast = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
-export const inkOn = (bg, dark = "#111111") => (contrast(bg, "#ffffff") >= contrast(bg, dark) ? "#ffffff" : dark);
+export { contrast, inkOn };
 
 /** Reads any ad file safely: unknown values fall back to defaults. */
 export function clean(input) {
@@ -73,6 +69,7 @@ export function clean(input) {
   ad.scenes = (Array.isArray(ad.scenes) ? ad.scenes : []).filter((s) => SCENES[s?.type]).map((s) => {
     const d = SCENES[s.type], out = { ...newScene(s.type), ...s };
     if (!/^[a-z0-9]{1,24}$/i.test(out.id)) out.id = newId();
+    for (const [k, v] of Object.entries(d.defaults)) if (Array.isArray(v)) out[k] = (Array.isArray(out[k]) ? out[k] : []).filter((x) => typeof x?.file === "string").slice(0, 12);
     if (!MUSIC[out.music]) out.music = d.music;
     out.bars = Math.min(32, Math.max(d.min(out, 60 / (ad.song?.bpm ?? 120)), Math.round(Number(out.bars) || d.bars)));
     return out;
